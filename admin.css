@@ -238,12 +238,27 @@ textarea.entry-textarea::placeholder {
   margin-top: 4px;
 }
 
-.leader-form-row {
+  .leader-form-row {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: 1fr 2fr auto;
   gap: 10px;
   margin-bottom: 10px;
-  align-items: start;
+  align-items: center;
+  }
+
+.btn.danger {
+  border-color: #b3261e;
+  color: #b3261e;
+  background: transparent;
+  white-space: nowrap;
+}
+.btn.danger:hover {
+  background: #b3261e;
+  color: #fff;
+}
+#addLeaderBtn {
+  display: inline-block;
+  margin: 2px 0 16px;
 }
 
 @media (max-width: 560px) {
