@@ -61,6 +61,8 @@ const els = {
   leadersPanel: document.getElementById("leadersPanel"),
   leadersForm: document.getElementById("leadersForm"),
   saveLeadersBtn: document.getElementById("saveLeadersBtn"),
+  leadersPanelTitle: document.getElementById("leadersPanelTitle"),
+  addLeaderBtn: document.getElementById("addLeaderBtn"),
   daysEditor: document.getElementById("daysEditor"),
   saveWeekBtn: document.getElementById("saveWeekBtn"),
   toggleAccountsBtn: document.getElementById("toggleAccountsBtn"),
@@ -194,31 +196,74 @@ async function loadLeaders() {
 }
 
 function renderLeadersForm() {
+  if (els.leadersPanelTitle) {
+    els.leadersPanelTitle.textContent = `Danh sách ${leaders.length} chức danh (áp dụng cho mọi tuần)`;
+  }
   els.leadersForm.innerHTML = leaders.map((l, i) => `
     <div class="leader-form-row">
       <input type="text" data-idx="${i}" data-field="name" value="${escapeHtml(l.name)}" placeholder="Tên (VD: Đ/c Nguyễn Văn A)" />
       <input type="text" data-idx="${i}" data-field="title" value="${escapeHtml(l.title)}" placeholder="Chức danh" />
+      <button type="button" class="btn danger" data-remove-idx="${i}" title="Xoá chức danh này">🗑️ Xoá</button>
     </div>
   `).join("");
+}
+
+function syncFormIntoLeaders() {
+  const inputs = els.leadersForm.querySelectorAll("input");
+  inputs.forEach((inp) => {
+    const idx = Number(inp.dataset.idx);
+    if (leaders[idx]) leaders[idx][inp.dataset.field] = inp.value;
+  });
+}
+
+els.leadersForm.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-remove-idx]");
+  if (!btn) return;
+  const idx = Number(btn.dataset.removeIdx);
+  const l = leaders[idx];
+  const ok = window.confirm(
+    `Xoá chức danh "${l?.name || ""}" khỏi danh sách?\n\n` +
+    `Lưu ý: cần bấm "Lưu danh sách chức danh" bên dưới thì thay đổi mới ` +
+    `có hiệu lực trên trang xem lịch công tác. Nội dung lịch công tác đã ` +
+    `nhập trước đây của người này ở các tuần cũ sẽ không hiển thị nữa.`
+  );
+  if (!ok) return;
+  syncFormIntoLeaders();
+  leaders = leaders.filter((_, i) => i !== idx);
+  renderLeadersForm();
+});
+
+if (els.addLeaderBtn) {
+  els.addLeaderBtn.addEventListener("click", () => {
+    syncFormIntoLeaders();
+    leaders = [...leaders, { id: "l" + Date.now(), name: "", title: "" }];
+    renderLeadersForm();
+    const lastInput = els.leadersForm.querySelector(
+      `input[data-idx="${leaders.length - 1}"][data-field="name"]`
+    );
+    if (lastInput) lastInput.focus();
+  });
 }
 
 els.toggleLeadersBtn.addEventListener("click", () => {
   const show = els.leadersPanel.style.display === "none";
   els.leadersPanel.style.display = show ? "" : "none";
-  els.toggleLeadersBtn.textContent = show ? "Sửa danh sách 4 chức danh ▴" : "Sửa danh sách 4 chức danh ▾";
+  els.toggleLeadersBtn.textContent = show ? "Sửa danh sách chức danh ▴" : "Sửa danh sách chức danh ▾";
 });
 
 els.saveLeadersBtn.addEventListener("click", async () => {
-  const inputs = els.leadersForm.querySelectorAll("input");
-  const updated = leaders.map((l) => ({ ...l }));
-  inputs.forEach((inp) => {
-    const idx = Number(inp.dataset.idx);
-    updated[idx][inp.dataset.field] = inp.value.trim();
-  });
-  leaders = updated;
+  syncFormIntoLeaders();
+  leaders = leaders.map((l) => ({ ...l, name: (l.name || "").trim(), title: (l.title || "").trim() }));
+  const emptyIdx = leaders.findIndex((l) => !l.name);
+  if (emptyIdx !== -1) {
+    banner(els.saveStatus, "Vui lòng nhập Tên cho tất cả các chức danh (hoặc bấm Xoá nếu không cần nữa).", "error");
+    renderLeadersForm();
+    return;
+  }
   try {
     await setDoc(doc(db, "settings", "leaders"), { leaders });
     banner(els.saveStatus, "Đã lưu danh sách chức danh.", "success");
+    renderLeadersForm();
     renderDaysEditor();
   } catch (e) {
     console.error(e);
