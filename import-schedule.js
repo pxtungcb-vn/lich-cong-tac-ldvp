@@ -181,7 +181,18 @@ async function parseDocxFile(file) {
       if (m) {
         weekNumber = Number(m[1]);
         endDateStr = m[3];
-        startDateStr = /\/\d{4}$/.test(m[2]) ? m[2] : `${m[2]}/${endDateStr.split("/")[2]}`;
+        if (/\/\d{4}$/.test(m[2])) {
+          startDateStr = m[2];
+        } else {
+          // Tuần có thể vắt qua năm mới (VD: 28/12 -> 03/01/2027): khi đó
+          // tháng bắt đầu > tháng kết thúc, nên năm bắt đầu phải là năm
+          // TRƯỚC năm kết thúc, không được lấy chung năm với ngày kết thúc.
+          const endY = Number(endDateStr.split("/")[2]);
+          const endM = Number(endDateStr.split("/")[1]);
+          const startM = Number(m[2].split("/")[1]);
+          const startY = startM > endM ? endY - 1 : endY;
+          startDateStr = `${m[2]}/${startY}`;
+        }
         break;
       }
     }
@@ -402,7 +413,18 @@ async function parsePdfFile(file, leaderCountHint) {
       weekNumber = Number(m[1]);
       endDateStr = m[3].replace(/\s+/g, "");
       const s = m[2].replace(/\s+/g, "");
-      startDateStr = /\/\d{4}$/.test(s) ? s : `${s}/${endDateStr.split("/")[2]}`;
+                  if (/\/\d{4}$/.test(s)) {
+        startDateStr = s;
+      } else {
+        // Tuần có thể vắt qua năm mới (VD: 28/12 -> 03/01/2027): khi đó
+        // tháng bắt đầu > tháng kết thúc, nên năm bắt đầu phải là năm
+        // TRƯỚC năm kết thúc, không được lấy chung năm với ngày kết thúc.
+        const endY = Number(endDateStr.split("/")[2]);
+        const endM = Number(endDateStr.split("/")[1]);
+        const startM = Number(s.split("/")[1]);
+        const startY = startM > endM ? endY - 1 : endY;
+        startDateStr = `${s}/${startY}`;
+                  }
     }
   }
 
